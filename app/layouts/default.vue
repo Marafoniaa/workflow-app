@@ -1,0 +1,168 @@
+<script setup lang="ts">
+const mobileMenuOpen = ref(false)
+</script>
+
+<template>
+  <div class="layout-default">
+    <header class="header">
+      <div class="container header-inner">
+        <div class="header-left">
+          <NuxtLink to="/dashboard" class="logo">
+            <span class="logo-icon">W</span>
+            <span class="logo-text">WorkFlow</span>
+          </NuxtLink>
+
+          <nav class="nav-desktop">
+            <NuxtLink to="/dashboard" class="nav-link">Дашборд</NuxtLink>
+            <NuxtLink to="/requests" class="nav-link">Заявки</NuxtLink>
+            <NuxtLink to="/profile" class="nav-link">Профиль</NuxtLink>
+          </nav>
+        </div>
+
+        <div class="header-right">
+          <NuxtLink to="/requests?create=1" class="btn btn-primary btn-sm">+ Новая заявка</NuxtLink>
+          <NuxtLink to="/profile" class="user-badge">Брунгильда Б.</NuxtLink>
+          <button
+            type="button"
+            class="burger-btn"
+            aria-label="Открыть меню"
+            @click="mobileMenuOpen = !mobileMenuOpen"
+          >
+            ☰
+          </button>
+        </div>
+      </div>
+
+      <nav v-if="mobileMenuOpen" class="nav-mobile" @click="mobileMenuOpen = false">
+        <NuxtLink to="/dashboard" class="nav-mobile-link">Дашборд</NuxtLink>
+        <NuxtLink to="/requests" class="nav-mobile-link">Заявки</NuxtLink>
+        <NuxtLink to="/profile" class="nav-mobile-link">Профиль</NuxtLink>
+      </nav>
+    </header>
+
+    <main class="container page-body">
+      <slot />
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.layout-default {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-main);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.header-inner {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.header-left, .header-right {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.logo-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--accent-gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.nav-desktop {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.nav-link {
+  font-size: 14px;
+  color: var(--text-secondary);
+  padding: 6px 10px;
+  border-radius: 6px;
+  transition: color 0.2s, background 0.2s;
+}
+
+.nav-link:hover, .router-link-active {
+  color: #fff;
+  background-color: rgba(123, 92, 255, 0.15);
+}
+
+.user-badge {
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+}
+
+.burger-btn {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.nav-mobile {
+  display: none;
+  flex-direction: column;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-card);
+  gap: 8px;
+}
+
+.nav-mobile-link {
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+}
+
+.page-body {
+  flex: 1;
+  padding-top: 32px;
+  padding-bottom: 48px;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .nav-desktop, .user-badge {
+    display: none;
+  }
+  .burger-btn {
+    display: inline-flex;
+  }
+  .nav-mobile {
+    display: flex;
+  }
+}
+</style>
