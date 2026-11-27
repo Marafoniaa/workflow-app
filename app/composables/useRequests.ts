@@ -10,7 +10,6 @@ import type {
 import type { RequestStatus, RequestPriority } from '~/utils/types'
 
 export const useRequests = () => {
-  // Загружаем справочники с API (кэшируются Nuxt автоматически)
   const { data: users } = useFetch<ApiUser[]>('/api/users', {
     key: 'api-users',
     default: () => []
@@ -81,7 +80,13 @@ export const useRequests = () => {
 
   const patchRequest = async (
     id: string,
-    payload: { status?: RequestStatus; commentText?: string }
+    payload: {
+      status?: RequestStatus
+      priority?: RequestPriority
+      assigneeId?: string | null
+      commentText?: string
+      simulateError?: '409' | '500' | ''
+    }
   ) => {
     return await $fetch<ApiRequestDTO>(`/api/requests/${id}`, {
       method: 'PATCH',

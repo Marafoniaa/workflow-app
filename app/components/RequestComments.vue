@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { RequestComment } from '~/utils/types'
 
-defineProps<{
+const props = defineProps<{
   comments: RequestComment[]
+  isSubmitting?: boolean
+  submitSuccess?: boolean
+  submitError?: string
 }>()
 
 const emit = defineEmits<{
@@ -11,10 +14,17 @@ const emit = defineEmits<{
 
 const newText = ref('')
 
+// Очищаем поле только после подтверждённого успеха
+watch(
+  () => props.submitSuccess,
+  (ok) => {
+    if (ok) newText.value = ''
+  }
+)
+
 function sendComment() {
-  if (!newText.value.trim()) return
+  if (!newText.value.trim() || props.isSubmitting) return
   emit('submit', newText.value)
-  newText.value = ''
 }
 </script>
 
@@ -39,15 +49,41 @@ function sendComment() {
       </div>
     </div>
 
+    <!-- Состояние успеха отправки (макет 3.08) -->
+    <div v-if="submitSuccess" class="status-banner success-banner">
+      Комментарий отправлен
+    </div>
+
+    <!-- Состояние ошибки отправки (макет 3.09) -->
+    <div v-if="submitError" class="status-banner error-banner">
+      <div>
+        <strong>Не удалось отправить комментарий</strong>
+        <p class="err-sub">{{ submitError }}</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        :disabled="isSubmitting"
+        @click="sendComment"
+      >
+        Повторить отправку
+      </button>
+    </div>
+
     <form class="comment-form" @submit.prevent="sendComment">
       <textarea
         v-model="newText"
         rows="3"
         class="textarea"
-        placeholder="Написать ответ клиенту или заметку..."
+        :disabled="isSubmitting"
+        placeholder="Напишите ответ клиенту или уточнение..."
       />
-      <button type="submit" class="btn btn-primary" :disabled="!newText.trim()">
-        Отправить комментарий
+      <button
+        type="submit"
+        class="btn btn-primary"
+        :disabled="!newText.trim() || isSubmitting"
+      >
+        {{ isSubmitting ? 'Отправляем...' : 'Отправить комментарий' }}
       </button>
     </form>
   </div>
@@ -99,6 +135,36 @@ function sendComment() {
 
 .comment-body {
   font-size: 14px;
+}
+
+.status-banner {
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.success-banner {
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #86EFAC;
+}
+
+.error-banner {
+  background: rgba(255, 92, 124, 0.15);
+  border: 1px solid var(--danger);
+  color: #FF8FA3;
+}
+
+.err-sub {
+  font-size: 12px;
+  margin-top: 2px;
+  opacity: 0.9;
 }
 
 .comment-form {
