@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import type { SupportRequest } from '~/utils/types'
+import type { NormalizedRequest } from '~/utils/types/api'
 
 defineProps<{
-  request: SupportRequest
+  request: NormalizedRequest
 }>()
 </script>
 
 <template>
-  <NuxtLink :to="`/requests/${request.id}`" class="req-card">
+  <NuxtLink :to="`/requests/${request.id}`" class="req-card" :class="{ 'is-incomplete': request.isIncomplete }">
     <div class="req-main">
       <div class="req-top">
         <span class="req-num">{{ request.number }}</span>
         <span class="req-dot">·</span>
-        <span class="req-client">{{ request.client }}</span>
+        <span class="req-client" :class="{ 'muted-text': request.client === 'Клиент не указан' }">
+          {{ request.client }}
+        </span>
         <span class="req-dot">·</span>
         <span class="req-cat">{{ request.category }}</span>
       </div>
-      <h3 class="req-title">{{ request.title }}</h3>
+      <h3 class="req-title" :class="{ 'muted-text': request.title === 'Без названия' }">
+        {{ request.title }}
+      </h3>
       <div class="req-bottom">
         <span>Исполнитель: <strong>{{ request.assignee }}</strong></span>
         <span>Срок: {{ request.dueDate }}</span>
@@ -72,6 +76,11 @@ defineProps<{
   font-size: 16px;
   font-weight: 600;
   margin-bottom: 8px;
+}
+
+.muted-text {
+  color: var(--text-secondary);
+  font-style: italic;
 }
 
 .req-bottom {

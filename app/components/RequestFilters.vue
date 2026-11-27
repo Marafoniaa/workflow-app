@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import type { RequestStatus, RequestPriority } from '~/utils/types'
+import type { ApiUser } from '~/utils/types/api'
+
+defineProps<{
+  users: ApiUser[]
+}>()
 
 const search = defineModel<string>('search', { required: true })
 const status = defineModel<RequestStatus | 'Все'>('status', { required: true })
 const priority = defineModel<RequestPriority | 'Все'>('priority', { required: true })
+const assignee = defineModel<string>('assignee', { required: true })
+const sort = defineModel<'newest' | 'oldest'>('sort', { required: true })
 
 const emit = defineEmits<{
   reset: []
@@ -38,7 +45,7 @@ const priorities: Array<RequestPriority | 'Все'> = [
         v-model="search"
         type="text"
         class="input"
-        placeholder="Номер, тема или клиент..."
+        placeholder="Номер или название заявки..."
       />
     </div>
 
@@ -56,6 +63,23 @@ const priorities: Array<RequestPriority | 'Все'> = [
       </select>
     </div>
 
+    <div class="field">
+      <label class="field-label" for="req-assignee">Назначение</label>
+      <select id="req-assignee" v-model="assignee" class="select">
+        <option value="Все">Все заявки</option>
+        <option value="unassigned">Не назначен</option>
+        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="req-sort">Сортировка</label>
+      <select id="req-sort" v-model="sort" class="select">
+        <option value="newest">Сначала новые</option>
+        <option value="oldest">Сначала старые</option>
+      </select>
+    </div>
+
     <button type="button" class="btn btn-secondary reset-btn" @click="emit('reset')">
       Сбросить
     </button>
@@ -65,22 +89,22 @@ const priorities: Array<RequestPriority | 'Все'> = [
 <style scoped>
 .filters {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr auto;
-  gap: 14px;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr auto;
+  gap: 12px;
   align-items: end;
   padding: 18px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .filters {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
   }
   .filter-search {
     grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
   .filters {
     grid-template-columns: 1fr;
   }

@@ -1,77 +1,102 @@
-import { mockRequests } from '~/utils/mockRequests'
-import type { SupportRequest, RequestStatus, RequestPriority } from '~/utils/types'
+import type {
+  ApiRequestDTO,
+  ApiUser,
+  ApiCustomer,
+  ApiCategory,
+  NormalizedRequest,
+  RequestsListResponse,
+  RequestsQueryParams
+} from '~/utils/types/api'
+import type { RequestStatus, RequestPriority } from '~/utils/types'
 
 export const useRequests = () => {
-  const requests = useState<SupportRequest[]>('workflow-requests', () =>
-    structuredClone(mockRequests)
-  )
+  // Загружаем справочники с API (кэшируются Nuxt автоматически)
+  const { data: users } = useFetch<ApiUser[]>('/api/users', {
+    key: 'api-users',
+    default: () => []
+  })
 
-  const getById = (id: string) => {
-    return computed(() => requests.value.find((item) => item.id === id))
+  const { data: customers } = useFetch<ApiCustomer[]>('/api/customers', {
+    key: 'api-customers',
+    default: () => []
+  })
+
+  const { data: categories } = useFetch<ApiCategory[]>('/api/categories', {
+    key: 'api-categories',
+    default: () => []
+  })
+
+  const normalizeRequest = (dto: ApiRequestDTO): NormalizedRequest => {
+    const customer = customers.value.find((c) => c.id === dto.customerId)
+    const category = categories.value.find((c) => c.id === dto.categoryId)
+    const assignee = users.value.find((u) => u.id === dto.assigneeId)
+
+    const hasTitle = Boolean(dto.title && dto.title.trim())
+    const hasCustomer = Boolean(customer)
+
+    return {
+      id: dto.id,
+      number: dto.number,
+      title: hasTitle ? dto.title!.trim() : 'Без названия',
+      isIncomplete: !hasTitle || !hasCustomer,
+      description: dto.description?.trim() || 'Описание не указано.',
+      client: customer ? customer.name : 'Клиент не указан',
+      category: category ? category.name : 'Общие вопросы',
+      assignee: assignee ? assignee.name : 'Не назначен',
+      status: dto.status,
+      priority: dto.priority,
+      createdAt: dto.createdAt,
+      dueDate: dto.dueDate,
+      comments: dto.comments ?? [],
+      timeline: dto.timeline ?? []
+    }
   }
 
-  const addRequest = (payload: {
+  const fetchRequestsList = (queryParams: ComputedRef<RequestsQueryParams>) => {
+    return useFetch<RequestsListResponse>('/api/requests', {
+      query: queryParams,
+      watch: [queryParams]
+    })
+  }
+
+  const fetchRequestById = (id: ComputedRef<string>, simulateError?: ComputedRef<string>) => {
+    return useFetch<ApiRequestDTO>(() => `/api/requests/${id.value}`, {
+      query: computed(() => (simulateError?.value ? { simulateError: simulateError.value } : {})),
+      watch: [id, ...(simulateError ? [simulateError] : [])]
+    })
+  }
+
+  const createRequest = async (payload: {
     title: string
     description: string
-    client: string
-    category: string
+    customerId: string
+    categoryId: string
     priority: RequestPriority
   }) => {
-    const nextNum = 1043 + requests.value.length - 12
-    const newReq: SupportRequest = {
-      id: String(nextNum),
-      number: `#${nextNum}`,
-      title: payload.title,
-      description: payload.description,
-      client: payload.client || 'АО «Вектор»',
-      category: payload.category || 'Общие вопросы',
-      assignee: 'Не назначен',
-      status: 'Новая',
-      priority: payload.priority,
-      createdAt: 'Только что',
-      dueDate: 'Завтра, 18:00',
-      comments: [],
-      timeline: [
-        { id: `t-${Date.now()}`, time: 'Сейчас', text: 'Брунгильда Б. создала заявку' }
-      ]
-    }
-    requests.value.unshift(newReq)
-    return newReq
-  }
-
-  const updateStatus = (id: string, status: RequestStatus) => {
-    const target = requests.value.find((r) => r.id === id)
-    if (!target || target.status === status) return
-    target.status = status
-    target.timeline.push({
-      id: `t-${Date.now()}`,
-      time: 'Сейчас',
-      text: `Статус изменён на «${status}»`
+    return await $fetch<ApiRequestDTO>('/api/requests', {
+      method: 'POST',
+      body: payload
     })
   }
 
-  const addComment = (id: string, text: string) => {
-    const target = requests.value.find((r) => r.id === id)
-    if (!target || !text.trim()) return
-    target.comments.push({
-      id: `c-${Date.now()}`,
-      author: 'Брунгильда Б.',
-      role: 'Сотрудник поддержки',
-      createdAt: 'Сейчас',
-      text: text.trim()
-    })
-    target.timeline.push({
-      id: `t-${Date.now() + 1}`,
-      time: 'Сейчас',
-      text: 'Брунгильда Б. оставила комментарий'
+  const patchRequest = async (
+    id: string,
+    payload: { status?: RequestStatus; commentText?: string }
+  ) => {
+    return await $fetch<ApiRequestDTO>(`/api/requests/${id}`, {
+      method: 'PATCH',
+      body: payload
     })
   }
 
   return {
-    requests,
-    getById,
-    addRequest,
-    updateStatus,
-    addComment
+    users,
+    customers,
+    categories,
+    normalizeRequest,
+    fetchRequestsList,
+    fetchRequestById,
+    createRequest,
+    patchRequest
   }
 }

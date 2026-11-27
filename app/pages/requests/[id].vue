@@ -3,9 +3,13 @@ import type { RequestStatus } from '~/utils/types'
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))
+const simulateError = ref<'429' | '500' | ''>('')
+const simulateErrorComputed = computed(() => simulateError.value)
 
-const { getById, updateStatus, addComment } = useRequests()
-const request = getById(id.value)
+const { fetchRequestById, normalizeRequest, patchRequest } = useRequests()
+const { data, pending, error, refresh } = await fetchRequestById(id, simulateErrorComputed)
+
+const request = computed(() => (data.value ? normalizeRequest(data.value) : null))
 
 const statuses: RequestStatus[] = [
   'Новая',
@@ -16,27 +20,70 @@ const statuses: RequestStatus[] = [
   'Решена',
   'Закрыта'
 ]
+
+async function handleStatusChange(newStatus: RequestStatus) {
+  if (!request.value) return
+  await patchRequest(request.value.id, { status: newStatus })
+  await refresh()
+}
+
+async function handleCommentSubmit(text: string) {
+  if (!request.value) return
+  await patchRequest(request.value.id, { commentText: text })
+  await refresh()
+}
+
+function retryLoad() {
+  simulateError.value = ''
+  refresh()
+}
 </script>
 
 <template>
-  <div v-if="!request" class="card not-found">
-    <h2>Заявка не найдена</h2>
-    <p>Возможно, она была удалена или указан неверный номер.</p>
-    <NuxtLink to="/requests" class="btn btn-primary">← Вернуться к списку</NuxtLink>
-  </div>
-
-  <div v-else class="detail-page">
+  <div class="detail-page">
     <div class="detail-top">
-      <NuxtLink to="/requests" class="back-link">← Назад к заявкам</NuxtLink>
+      <NuxtLink to="/requests" class="back-link">← К списку заявок</NuxtLink>
+
+      <div class="test-btns">
+        <button type="button" class="btn btn-secondary btn-sm" @click="simulateError = '500'">
+          Тест ошибки карточки
+        </button>
+      </div>
     </div>
 
-    <div class="detail-grid">
+    <!-- Состояние Loading (макет 2.07) -->
+    <div v-if="pending" class="loading-wrap">
+      <p class="loading-label">Загружаем заявку...</p>
+      <div class="detail-grid">
+        <div class="detail-main">
+          <div class="skeleton-box" style="height: 180px;" />
+          <div class="skeleton-box" style="height: 260px;" />
+          <div class="skeleton-box" style="height: 140px;" />
+        </div>
+        <div class="detail-side">
+          <div class="skeleton-box" style="height: 360px;" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Состояние Error (макет 2.08) -->
+    <div v-else-if="error || !request" class="card state-box">
+      <h2>Не удалось загрузить заявку</h2>
+      <p>Проверьте соединение и повторите загрузку.</p>
+      <button type="button" class="btn btn-primary" @click="retryLoad">
+        Повторить загрузку
+      </button>
+    </div>
+
+    <!-- Карточка заявки (макет 2.05 с защитой длинных строк) -->
+    <div v-else class="detail-grid">
       <div class="detail-main">
         <div class="card info-card">
           <div class="info-head">
             <span class="req-num">{{ request.number }}</span>
-            <PriorityBadge :priority="request.priority" />
+            <span class="created-at">Создана {{ request.createdAt }}</span>
             <StatusBadge :status="request.status" />
+            <PriorityBadge :priority="request.priority" />
           </div>
 
           <h1 class="detail-title">{{ request.title }}</h1>
@@ -53,10 +100,10 @@ const statuses: RequestStatus[] = [
             </div>
             <div class="meta-item">
               <span class="meta-label">Исполнитель</span>
-              <span class="meta-val">{{ request.assignee }}</span>
+              <span class="meta-val break-words">{{ request.assignee }}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Срок выполнения</span>
+              <span class="meta-label">Срок решения</span>
               <span class="meta-val">{{ request.dueDate }}</span>
             </div>
           </div>
@@ -64,7 +111,7 @@ const statuses: RequestStatus[] = [
 
         <RequestComments
           :comments="request.comments"
-          @submit="(text) => addComment(request!.id, text)"
+          @submit="handleCommentSubmit"
         />
       </div>
 
@@ -75,7 +122,7 @@ const statuses: RequestStatus[] = [
             id="detail-status"
             :value="request.status"
             class="select"
-            @change="updateStatus(request!.id, ($event.target as HTMLSelectElement).value as RequestStatus)"
+            @change="handleStatusChange(($event.target as HTMLSelectElement).value as RequestStatus)"
           >
             <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
           </select>
@@ -88,19 +135,18 @@ const statuses: RequestStatus[] = [
 </template>
 
 <style scoped>
-.not-found {
-  text-align: center;
-  padding: 48px 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
 .detail-page {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.detail-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .back-link {
@@ -110,6 +156,39 @@ const statuses: RequestStatus[] = [
 
 .back-link:hover {
   color: #fff;
+}
+
+.loading-label {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+
+.skeleton-box {
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--bg-card) 25%, #2B2459 50%, var(--bg-card) 75%);
+  background-size: 200% 100%;
+  animation: pulse 1.3s infinite linear;
+}
+
+@keyframes pulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.state-box {
+  text-align: center;
+  padding: 56px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.state-box p {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-bottom: 6px;
 }
 
 .detail-grid {
@@ -123,6 +202,7 @@ const statuses: RequestStatus[] = [
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
 }
 
 .info-head {
@@ -130,24 +210,33 @@ const statuses: RequestStatus[] = [
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .req-num {
   color: #B49EFF;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 15px;
+}
+
+.created-at {
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .detail-title {
   font-size: 24px;
+  line-height: 1.3;
   margin-bottom: 12px;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .detail-desc {
   color: var(--text-secondary);
   font-size: 15px;
   margin-bottom: 24px;
+  overflow-wrap: break-word;
 }
 
 .meta-grid {
@@ -162,6 +251,7 @@ const statuses: RequestStatus[] = [
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .meta-label {
@@ -172,6 +262,11 @@ const statuses: RequestStatus[] = [
 .meta-val {
   font-size: 14px;
   font-weight: 500;
+}
+
+.break-words {
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .status-box {

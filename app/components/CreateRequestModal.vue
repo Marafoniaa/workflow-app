@@ -6,14 +6,15 @@ const emit = defineEmits<{
   created: []
 }>()
 
-const { addRequest } = useRequests()
+const { customers, categories, createRequest } = useRequests()
 
 const title = ref('')
-const client = ref('АО «Вектор»')
-const category = ref('Доступ и учётные записи')
+const customerId = ref(customers.value[0]?.id || 'c1')
+const categoryId = ref(categories.value[0]?.id || 'cat1')
 const priority = ref<RequestPriority>('Обычный')
 const description = ref('')
 const errorMsg = ref('')
+const isSubmitting = ref(false)
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') emit('close')
@@ -22,20 +23,28 @@ function handleKeydown(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', handleKeydown))
 onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
-function submitForm() {
+async function submitForm() {
   if (!title.value.trim()) {
     errorMsg.value = 'Укажите тему заявки.'
     return
   }
-  addRequest({
-    title: title.value.trim(),
-    client: client.value,
-    category: category.value,
-    priority: priority.value,
-    description: description.value.trim() || 'Описание не добавлено.'
-  })
-  emit('created')
-  emit('close')
+  isSubmitting.value = true
+  errorMsg.value = ''
+  try {
+    await createRequest({
+      title: title.value.trim(),
+      customerId: customerId.value,
+      categoryId: categoryId.value,
+      priority: priority.value,
+      description: description.value.trim() || 'Описание не добавлено.'
+    })
+    emit('created')
+    emit('close')
+  } catch {
+    errorMsg.value = 'Ошибка при создании заявки. Попробуйте ещё раз.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -66,10 +75,8 @@ function submitForm() {
         <div class="modal-row">
           <div class="field">
             <label class="field-label" for="m-client">Клиент</label>
-            <select id="m-client" v-model="client" class="select">
-              <option>АО «Вектор»</option>
-              <option>ООО «Сфера»</option>
-              <option>ООО «Пульс»</option>
+            <select id="m-client" v-model="customerId" class="select">
+              <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
           </div>
 
@@ -86,7 +93,9 @@ function submitForm() {
 
         <div class="field">
           <label class="field-label" for="m-cat">Категория</label>
-          <input id="m-cat" v-model="category" type="text" class="input" />
+          <select id="m-cat" v-model="categoryId" class="select">
+            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+          </select>
         </div>
 
         <div class="field">
@@ -101,8 +110,12 @@ function submitForm() {
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn btn-secondary" @click="emit('close')">Отмена</button>
-          <button type="submit" class="btn btn-primary">Создать заявку</button>
+          <button type="button" class="btn btn-secondary" :disabled="isSubmitting" @click="emit('close')">
+            Отмена
+          </button>
+          <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
+            {{ isSubmitting ? 'Сохранение...' : 'Создать заявку' }}
+          </button>
         </div>
       </form>
     </div>

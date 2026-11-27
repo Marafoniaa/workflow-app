@@ -1,29 +1,30 @@
 <script setup lang="ts">
-const { requests } = useRequests()
+const { fetchRequestsList, normalizeRequest } = useRequests()
+
+const emptyQuery = computed(() => ({ page: 1 }))
+const { data, pending, error, refresh } = await fetchRequestsList(emptyQuery)
 
 const stats = computed(() => {
-  const all = requests.value
+  const s = data.value?.stats
   return [
-    { label: 'Всего заявок', value: all.length, accent: '#8A6BFF' },
-    { label: 'Новые', value: all.filter((r) => r.status === 'Новая').length, accent: '#60A5FA' },
-    { label: 'В работе', value: all.filter((r) => r.status === 'В работе').length, accent: '#FBBF24' },
-    {
-      label: 'Критический приоритет',
-      value: all.filter((r) => r.priority === 'Критический').length,
-      accent: '#F87171'
-    }
+    { label: 'Новые заявки', value: s?.newCount ?? 0, sub: 'Ожидают назначения', accent: '#60A5FA' },
+    { label: 'В работе', value: s?.inProgressCount ?? 0, sub: 'Назначены исполнители', accent: '#FBBF24' },
+    { label: 'Ожидают ответа', value: s?.waitingCount ?? 0, sub: 'Нужна информация', accent: '#9E97C2' },
+    { label: 'Решены', value: s?.resolvedCount ?? 0, sub: 'За эту неделю', accent: '#4ADE80' }
   ]
 })
 
-const recentRequests = computed(() => requests.value.slice(0, 5))
+const recentRequests = computed(() =>
+  (data.value?.items ?? []).slice(0, 5).map(normalizeRequest)
+)
 </script>
 
 <template>
   <div class="dashboard">
     <div class="page-head">
       <div>
-        <h1 class="page-title">Дашборд</h1>
-        <p class="page-sub">Сводка по обращениям клиентов и текущим задачам</p>
+        <h1 class="page-title">Рабочий день под контролем</h1>
+        <p class="page-sub">Заявки, которые требуют вашего внимания</p>
       </div>
       <NuxtLink to="/requests" class="btn btn-secondary">Все заявки →</NuxtLink>
     </div>
@@ -32,6 +33,7 @@ const recentRequests = computed(() => requests.value.slice(0, 5))
       <div v-for="stat in stats" :key="stat.label" class="card stat-card">
         <span class="stat-label">{{ stat.label }}</span>
         <span class="stat-value" :style="{ color: stat.accent }">{{ stat.value }}</span>
+        <span class="stat-sub">{{ stat.sub }}</span>
       </div>
     </section>
 
@@ -41,7 +43,13 @@ const recentRequests = computed(() => requests.value.slice(0, 5))
         <NuxtLink to="/requests?create=1" class="btn btn-primary btn-sm">+ Создать заявку</NuxtLink>
       </div>
 
-      <div class="recent-list">
+      <div v-if="pending" class="loading-box">Загружаем сводку...</div>
+      <div v-else-if="error" class="loading-box">
+        Не удалось загрузить данные.
+        <button type="button" class="btn btn-secondary btn-sm" @click="refresh()">Повторить</button>
+      </div>
+
+      <div v-else class="recent-list">
         <NuxtLink
           v-for="item in recentRequests"
           :key="item.id"
@@ -103,7 +111,7 @@ const recentRequests = computed(() => requests.value.slice(0, 5))
 .stat-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   padding: 20px;
 }
 
@@ -117,6 +125,11 @@ const recentRequests = computed(() => requests.value.slice(0, 5))
   font-weight: 700;
 }
 
+.stat-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .section-head {
   display: flex;
   justify-content: space-between;
@@ -128,6 +141,16 @@ const recentRequests = computed(() => requests.value.slice(0, 5))
 
 .section-head h2 {
   font-size: 18px;
+}
+
+.loading-box {
+  padding: 24px;
+  text-align: center;
+  color: var(--text-secondary);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
 }
 
 .recent-list {
