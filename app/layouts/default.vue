@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const mobileMenuOpen = ref(false)
+const { user, logout } = useAuth()
 </script>
 
 <template>
@@ -15,13 +16,21 @@ const mobileMenuOpen = ref(false)
           <nav class="nav-desktop">
             <NuxtLink to="/dashboard" class="nav-link">Дашборд</NuxtLink>
             <NuxtLink to="/requests" class="nav-link">Заявки</NuxtLink>
+            <NuxtLink v-if="user?.role === 'Admin'" to="/admin" class="nav-link">
+              Пользователи
+            </NuxtLink>
             <NuxtLink to="/profile" class="nav-link">Профиль</NuxtLink>
           </nav>
         </div>
 
         <div class="header-right">
           <NuxtLink to="/requests?create=1" class="btn btn-primary btn-sm">+ Новая заявка</NuxtLink>
-          <NuxtLink to="/profile" class="user-badge">Брунгильда Б.</NuxtLink>
+          <NuxtLink v-if="user" to="/profile" class="user-badge">
+            {{ user.name }} · {{ user.role }}
+          </NuxtLink>
+          <button type="button" class="btn btn-secondary btn-sm" @click="logout">
+            Выйти
+          </button>
           <button
             type="button"
             class="burger-btn"
@@ -36,6 +45,9 @@ const mobileMenuOpen = ref(false)
       <nav v-if="mobileMenuOpen" class="nav-mobile" @click="mobileMenuOpen = false">
         <NuxtLink to="/dashboard" class="nav-mobile-link">Дашборд</NuxtLink>
         <NuxtLink to="/requests" class="nav-mobile-link">Заявки</NuxtLink>
+        <NuxtLink v-if="user?.role === 'Admin'" to="/admin" class="nav-mobile-link">
+          Пользователи
+        </NuxtLink>
         <NuxtLink to="/profile" class="nav-mobile-link">Профиль</NuxtLink>
       </nav>
     </header>
@@ -72,7 +84,7 @@ const mobileMenuOpen = ref(false)
 .header-left, .header-right {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
 }
 
 .logo {
@@ -97,7 +109,7 @@ const mobileMenuOpen = ref(false)
 .nav-desktop {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
 }
 
 .nav-link {
@@ -119,6 +131,7 @@ const mobileMenuOpen = ref(false)
   padding: 6px 12px;
   border: 1px solid var(--border-color);
   border-radius: 20px;
+  white-space: nowrap;
 }
 
 .burger-btn {
@@ -154,7 +167,7 @@ const mobileMenuOpen = ref(false)
   width: 100%;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 850px) {
   .nav-desktop, .user-badge {
     display: none;
   }

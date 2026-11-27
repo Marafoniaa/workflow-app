@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RequestStatus, RequestPriority } from '~/utils/types'
+import type { RequestStatus, RequestPriority } from '#shared/types/workflow'
 import type { ApiUser } from '~/utils/types/api'
 
 defineProps<{
@@ -68,7 +68,7 @@ const priorities: Array<RequestPriority | 'Все'> = [
       <select id="req-assignee" v-model="assignee" class="select">
         <option value="Все">Все заявки</option>
         <option value="unassigned">Не назначен</option>
-        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+        <option v-for="u in users" :key="u.id" :value="String(u.id)">{{ u.name }}</option>
       </select>
     </div>
 

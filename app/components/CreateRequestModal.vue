@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import type { RequestPriority } from '~/utils/types'
+import type { RequestPriority } from '#shared/types/workflow'
 
 const emit = defineEmits<{
   close: []
   created: []
 }>()
 
+const { user } = useAuth()
 const { customers, categories, createRequest } = useRequests()
 
 const title = ref('')
-const customerId = ref(customers.value[0]?.id || 'c1')
-const categoryId = ref(categories.value[0]?.id || 'cat1')
+const customerId = ref<number>(customers.value.at(0)?.id ?? 1)
+const categoryId = ref<number>(categories.value.at(0)?.id ?? 1)
 const priority = ref<RequestPriority>('Обычный')
 const description = ref('')
 const errorMsg = ref('')
@@ -33,15 +34,15 @@ async function submitForm() {
   try {
     await createRequest({
       title: title.value.trim(),
-      customerId: customerId.value,
+      customerId: user.value?.role === 'Client' ? undefined : customerId.value,
       categoryId: categoryId.value,
       priority: priority.value,
-      description: description.value.trim() || 'Описание не добавлено.'
+      description: description.value.trim() || 'Описание не указано.'
     })
     emit('created')
     emit('close')
-  } catch {
-    errorMsg.value = 'Ошибка при создании заявки. Попробуйте ещё раз.'
+  } catch (err: any) {
+    errorMsg.value = err?.data?.statusMessage || 'Ошибка при создании заявки.'
   } finally {
     isSubmitting.value = false
   }
@@ -73,9 +74,9 @@ async function submitForm() {
         </div>
 
         <div class="modal-row">
-          <div class="field">
+          <div v-if="user?.role !== 'Client'" class="field">
             <label class="field-label" for="m-client">Клиент</label>
-            <select id="m-client" v-model="customerId" class="select">
+            <select id="m-client" v-model.number="customerId" class="select">
               <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
           </div>
@@ -93,19 +94,19 @@ async function submitForm() {
 
         <div class="field">
           <label class="field-label" for="m-cat">Категория</label>
-          <select id="m-cat" v-model="categoryId" class="select">
+          <select id="m-cat" v-model.number="categoryId" class="select">
             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
           </select>
         </div>
 
         <div class="field">
-          <label class="field-label" for="m-desc">Описание</label>
+          <label class="field-label" for="m-desc">Описание *</label>
           <textarea
             id="m-desc"
             v-model="description"
             rows="3"
             class="textarea"
-            placeholder="Подробности проблемы..."
+            placeholder="Подробно опишите проблему..."
           />
         </div>
 

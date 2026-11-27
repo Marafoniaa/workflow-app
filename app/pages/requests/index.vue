@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RequestStatus, RequestPriority } from '~/utils/types'
+import type { RequestStatus, RequestPriority } from '#shared/types/workflow'
 import type { RequestsQueryParams } from '~/utils/types/api'
 import { useDebounce } from '~/composables/useDebounce'
 
@@ -7,7 +7,6 @@ const route = useRoute()
 const router = useRouter()
 const { users, fetchRequestsList, normalizeRequest } = useRequests()
 
-// Восстанавливаем начальное состояние из URL query (требование 6)
 const searchInput = ref(String(route.query.search || ''))
 const debouncedSearch = useDebounce(searchInput, 400)
 
@@ -22,27 +21,22 @@ const selectedSort = ref<'newest' | 'oldest'>(
   route.query.sort === 'oldest' ? 'oldest' : 'newest'
 )
 const currentPage = ref<number>(Math.max(1, Number(route.query.page) || 1))
-const simulatedError = ref<'429' | '500' | ''>('')
 
 const isModalOpen = ref(route.query.create === '1')
 
-// При изменении фильтров или поиска сбрасываем пагинацию на 1 страницу
 watch([debouncedSearch, selectedStatus, selectedPriority, selectedAssignee, selectedSort], () => {
   currentPage.value = 1
 })
 
-// Формируем реактивный объект параметров для useFetch и URL
 const queryParams = computed<RequestsQueryParams>(() => ({
   search: debouncedSearch.value.trim() || undefined,
   status: selectedStatus.value !== 'Все' ? selectedStatus.value : undefined,
   priority: selectedPriority.value !== 'Все' ? selectedPriority.value : undefined,
   assignee: selectedAssignee.value !== 'Все' ? selectedAssignee.value : undefined,
   sort: selectedSort.value !== 'newest' ? selectedSort.value : undefined,
-  page: currentPage.value > 1 ? currentPage.value : undefined,
-  simulateError: simulatedError.value || undefined
+  page: currentPage.value > 1 ? currentPage.value : undefined
 }))
 
-// Синхронизируем параметры с URL-адресом браузера
 watch(
   queryParams,
   (params) => {
@@ -63,15 +57,6 @@ watch(
 const { data, pending, error, refresh } = await fetchRequestsList(queryParams)
 
 const normalizedItems = computed(() => (data.value?.items ?? []).map(normalizeRequest))
-
-const errorMessage = computed(() => {
-  if (!error.value) return ''
-  const code = error.value.statusCode
-  if (code === 429) {
-    return 'Слишком много запросов (HTTP 429). Подождите немного и повторите попытку.'
-  }
-  return 'Внутренняя ошибка сервера (HTTP 500). Не удалось загрузить список заявок.'
-})
 
 const paginationRange = computed(() => {
   if (!data.value || data.value.total === 0) return ''
@@ -94,16 +79,6 @@ function resetFilters() {
   selectedAssignee.value = 'Все'
   selectedSort.value = 'newest'
   currentPage.value = 1
-  simulatedError.value = ''
-}
-
-function triggerError(code: '429' | '500') {
-  simulatedError.value = code
-}
-
-function retryLoad() {
-  simulatedError.value = ''
-  refresh()
 }
 </script>
 
@@ -112,33 +87,21 @@ function retryLoad() {
     <div class="page-head">
       <div>
         <h1 class="page-title">Заявки</h1>
-        <p class="page-sub">Все обращения в одном месте</p>
+        <p class="page-sub">Обращения из базы данных PostgreSQL</p>
       </div>
 
       <div class="head-actions">
-        <button type="button" class="btn btn-secondary btn-sm" @click="triggerError('429')">
-          Тест 429
-        </button>
-        <button type="button" class="btn btn-secondary btn-sm" @click="triggerError('500')">
-          Тест 500
-        </button>
         <button type="button" class="btn btn-primary" @click="isModalOpen = true">
           + Создать заявку
         </button>
       </div>
     </div>
 
-    <!-- Баннер результатов поиска (макет 2.02) -->
     <div v-if="debouncedSearch.trim() && !pending && !error" class="card search-banner">
       <span>По запросу «{{ debouncedSearch.trim() }}» найдено: {{ data?.total ?? 0 }}</span>
       <button type="button" class="btn btn-secondary btn-sm" @click="searchInput = ''">
         Сбросить поиск
       </button>
-    </div>
-
-    <!-- Предупреждение о неполных данных (макет 2.06) -->
-    <div v-if="data?.hasIncompleteData && !pending && !error" class="card warning-banner">
-      Часть данных заявки недоступна. Остальные обращения отображаются.
     </div>
 
     <RequestFilters
@@ -151,21 +114,19 @@ function retryLoad() {
       @reset="resetFilters"
     />
 
-    <!-- Состояние Loading -->
     <div v-if="pending" class="state-list">
-      <div v-for="n in 5" :key="n" class="skeleton-card" />
+      <div v-for="n in 4" :key="n" class="skeleton-card" />
     </div>
 
-    <!-- Состояние Error (429 / 500) -->
     <div v-else-if="error" class="card state-box">
       <h3>Ошибка загрузки данных</h3>
-      <p>{{ errorMessage }}</p>
-      <button type="button" class="btn btn-primary" @click="retryLoad">
+      <p>{{ (error.data as { statusMessage?: string })?.statusMessage || 'Не удалось загрузить список заявок из БД.' }}</p>
+
+      <button type="button" class="btn btn-primary" @click="refresh()">
         Повторить попытку
       </button>
     </div>
 
-    <!-- Состояние Empty (макет 2.04) -->
     <div v-else-if="normalizedItems.length === 0" class="card state-box">
       <h3>Ничего не найдено</h3>
       <p>Попробуйте изменить запрос или сбросить фильтры.</p>
@@ -174,7 +135,6 @@ function retryLoad() {
       </button>
     </div>
 
-    <!-- Список карточек -->
     <template v-else>
       <div class="requests-list">
         <RequestCard
@@ -184,7 +144,6 @@ function retryLoad() {
         />
       </div>
 
-      <!-- Пагинация (макет 2.01 и 2.03) -->
       <div v-if="data && data.totalPages > 1" class="pagination-bar">
         <span class="pagination-info">{{ paginationRange }}</span>
 
@@ -256,7 +215,7 @@ function retryLoad() {
   gap: 10px;
 }
 
-.search-banner, .warning-banner {
+.search-banner {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -264,11 +223,6 @@ function retryLoad() {
   padding: 14px 18px;
   font-size: 14px;
   flex-wrap: wrap;
-}
-
-.warning-banner {
-  border-color: rgba(251, 191, 36, 0.45);
-  color: #FDE68A;
 }
 
 .requests-list, .state-list {

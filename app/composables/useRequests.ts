@@ -7,7 +7,7 @@ import type {
   RequestsListResponse,
   RequestsQueryParams
 } from '~/utils/types/api'
-import type { RequestStatus, RequestPriority } from '~/utils/types'
+import type { RequestStatus, RequestPriority } from '#shared/types/workflow'
 
 export const useRequests = () => {
   const { data: users } = useFetch<ApiUser[]>('/api/users', {
@@ -30,21 +30,24 @@ export const useRequests = () => {
     const category = categories.value.find((c) => c.id === dto.categoryId)
     const assignee = users.value.find((u) => u.id === dto.assigneeId)
 
-    const hasTitle = Boolean(dto.title && dto.title.trim())
-    const hasCustomer = Boolean(customer)
-
     return {
       id: dto.id,
       number: dto.number,
-      title: hasTitle ? dto.title!.trim() : 'Без названия',
-      isIncomplete: !hasTitle || !hasCustomer,
+      title: dto.title?.trim() || 'Без названия',
+      isIncomplete: !dto.title?.trim(),
       description: dto.description?.trim() || 'Описание не указано.',
       client: customer ? customer.name : 'Клиент не указан',
       category: category ? category.name : 'Общие вопросы',
       assignee: assignee ? assignee.name : 'Не назначен',
       status: dto.status,
       priority: dto.priority,
-      createdAt: dto.createdAt,
+      statusReason: dto.statusReason ?? null,
+      createdAt: new Date(dto.createdAt).toLocaleString('ru-RU', {
+        day: 'numeric',
+        month: 'long',
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
       dueDate: dto.dueDate,
       comments: dto.comments ?? [],
       timeline: dto.timeline ?? []
@@ -58,18 +61,17 @@ export const useRequests = () => {
     })
   }
 
-  const fetchRequestById = (id: ComputedRef<string>, simulateError?: ComputedRef<string>) => {
+  const fetchRequestById = (id: ComputedRef<string>) => {
     return useFetch<ApiRequestDTO>(() => `/api/requests/${id.value}`, {
-      query: computed(() => (simulateError?.value ? { simulateError: simulateError.value } : {})),
-      watch: [id, ...(simulateError ? [simulateError] : [])]
+      watch: [id]
     })
   }
 
   const createRequest = async (payload: {
     title: string
     description: string
-    customerId: string
-    categoryId: string
+    customerId?: number
+    categoryId?: number
     priority: RequestPriority
   }) => {
     return await $fetch<ApiRequestDTO>('/api/requests', {
@@ -79,18 +81,24 @@ export const useRequests = () => {
   }
 
   const patchRequest = async (
-    id: string,
+    id: number,
     payload: {
       status?: RequestStatus
       priority?: RequestPriority
-      assigneeId?: string | null
-      commentText?: string
-      simulateError?: '409' | '500' | ''
+      assigneeId?: number | null
+      statusReason?: string
     }
   ) => {
-    return await $fetch<ApiRequestDTO>(`/api/requests/${id}`, {
+    return await $fetch(`/api/requests/${id}`, {
       method: 'PATCH',
       body: payload
+    })
+  }
+
+  const addComment = async (requestId: number, text: string) => {
+    return await $fetch('/api/comments', {
+      method: 'POST',
+      body: { requestId, text }
     })
   }
 
@@ -102,6 +110,7 @@ export const useRequests = () => {
     fetchRequestsList,
     fetchRequestById,
     createRequest,
-    patchRequest
+    patchRequest,
+    addComment
   }
 }

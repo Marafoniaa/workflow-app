@@ -1,18 +1,32 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'public' })
 
-const router = useRouter()
-const email = ref('manager@workflow.ru')
+const route = useRoute()
+const { login } = useAuth()
+
+const email = ref('operator@workflow.ru')
 const password = ref('123456')
 const errorMsg = ref('')
+const isLoading = ref(false)
 
-function handleLogin() {
+const isExpired = computed(() => route.query.expired === '1')
+
+async function handleLogin() {
   errorMsg.value = ''
-  if (!email.value.trim() || !password.value.trim()) {
-    errorMsg.value = 'Заполните email и пароль для входа.'
-    return
+  isLoading.value = true
+  try {
+    await login(email.value, password.value)
+    await navigateTo('/dashboard')
+  } catch (err: any) {
+    errorMsg.value = err?.data?.statusMessage || 'Неверный email или пароль'
+  } finally {
+    isLoading.value = false
   }
-  router.push('/dashboard')
+}
+
+function fillDemo(demoEmail: string) {
+  email.value = demoEmail
+  password.value = '123456'
 }
 </script>
 
@@ -20,33 +34,49 @@ function handleLogin() {
   <div class="login-wrap container">
     <form class="card login-card" @submit.prevent="handleLogin">
       <h1 class="login-title">Вход в WorkFlow</h1>
-      <p class="login-subtitle">Введите данные вашей учётной записи</p>
+      <p class="login-subtitle">Введите email и пароль учётной записи</p>
+
+      <div v-if="isExpired" class="warn-box">
+        Сессия истекла или не найдена. Пожалуйста, войдите снова.
+      </div>
 
       <div v-if="errorMsg" class="error-box">{{ errorMsg }}</div>
 
       <div class="field">
         <label class="field-label" for="email">Email</label>
-        <input
-          id="email"
-          v-model="email"
-          type="email"
-          class="input"
-          placeholder="name@company.ru"
-        />
+        <input id="email" v-model="email" type="email" class="input" required />
       </div>
 
       <div class="field">
         <label class="field-label" for="password">Пароль</label>
-        <input
-          id="password"
-          v-model="password"
-          type="password"
-          class="input"
-          placeholder="••••••••"
-        />
+        <input id="password" v-model="password" type="password" class="input" required />
       </div>
 
-      <button type="submit" class="btn btn-primary login-btn">Войти в систему</button>
+      <button type="submit" class="btn btn-primary login-btn" :disabled="isLoading">
+        {{ isLoading ? 'Входим...' : 'Войти в систему' }}
+      </button>
+
+      <div class="demo-roles">
+        <span class="demo-label">Быстрый выбор роли (пароль 123456):</span>
+        <div class="demo-btns">
+          <button type="button" class="btn btn-secondary btn-sm" @click="fillDemo('client@workflow.ru')">
+            Client
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="fillDemo('operator@workflow.ru')">
+            Operator
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="fillDemo('agent@workflow.ru')">
+            Agent
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" @click="fillDemo('admin@workflow.ru')">
+            Admin
+          </button>
+        </div>
+      </div>
+
+      <p class="auth-switch">
+        Нет аккаунта? <NuxtLink to="/register" class="link">Зарегистрироваться</NuxtLink>
+      </p>
     </form>
   </div>
 </template>
@@ -57,16 +87,15 @@ function handleLogin() {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: 24px;
-  padding-bottom: 24px;
+  padding: 24px 16px;
 }
 
 .login-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .login-title {
@@ -78,7 +107,16 @@ function handleLogin() {
   font-size: 14px;
   color: var(--text-secondary);
   text-align: center;
-  margin-top: -10px;
+  margin-top: -8px;
+}
+
+.warn-box {
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #FDE68A;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
 }
 
 .error-box {
@@ -92,6 +130,35 @@ function handleLogin() {
 
 .login-btn {
   width: 100%;
-  margin-top: 4px;
+}
+
+.demo-roles {
+  border-top: 1px solid var(--border-color);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demo-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.demo-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.auth-switch {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.link {
+  color: #B49EFF;
+  text-decoration: underline;
 }
 </style>

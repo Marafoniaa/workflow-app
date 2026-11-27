@@ -1,49 +1,55 @@
-import type { RequestStatus, RequestPriority, RequestComment, RequestTimelineEvent } from '../types'
+import type { RequestStatus, RequestPriority, UserRole } from '#shared/types/workflow'
+import type { RequestComment, RequestTimelineEvent } from '../types'
 
 export interface ApiRequestDTO {
-  id: string
+  id: number
   number: string
-  title?: string | null
-  description?: string | null
-  customerId?: string | null
-  categoryId?: string | null
-  assigneeId?: string | null
+  title: string
+  description: string
+  customerId: number | null
+  categoryId: number | null
+  authorId: number | null
+  assigneeId: number | null
   status: RequestStatus
   priority: RequestPriority
+  statusReason?: string | null
   createdAt: string
-  createdTimestamp: number
   dueDate: string
   comments?: RequestComment[]
   timeline?: RequestTimelineEvent[]
 }
 
 export interface ApiUser {
-  id: string
+  id: number
   name: string
-  role: string
+  email: string
+  role: UserRole
+  isActive: boolean
+  customerId: number | null
 }
 
 export interface ApiCustomer {
-  id: string
+  id: number
   name: string
 }
 
 export interface ApiCategory {
-  id: string
+  id: number
   name: string
 }
 
 export interface NormalizedRequest {
-  id: string
+  id: number
   number: string
   title: string
-  isIncomplete: boolean // флаг, если на бэкенде отсутствовали обязательные данные (2.06)
+  isIncomplete: boolean
   description: string
   client: string
   category: string
   assignee: string
   status: RequestStatus
   priority: RequestPriority
+  statusReason: string | null
   createdAt: string
   dueDate: string
   comments: RequestComment[]
@@ -56,7 +62,6 @@ export interface RequestsListResponse {
   page: number
   pageSize: number
   totalPages: number
-  hasIncompleteData: boolean
   stats: {
     newCount: number
     inProgressCount: number
@@ -72,5 +77,4 @@ export interface RequestsQueryParams {
   assignee?: string
   sort?: 'newest' | 'oldest'
   page?: number
-  simulateError?: '429' | '500' | ''
 }

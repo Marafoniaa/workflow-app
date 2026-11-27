@@ -1,22 +1,72 @@
-import { dbRequests } from '../../utils/db'
+import { eq, asc } from 'drizzle-orm'
+import { db } from '../../db'
+import { requests, comments, timeline, users } from '../../db/schema'
+import { requireAuth } from '../../utils/session'
 
 export default defineEventHandler(async (event) => {
-  const id = getRouterParam(event, 'id')
-  const query = getQuery(event)
+  const user = await requireAuth(event)
+  const id = Number(getRouterParam(event, 'id'))
 
-  await new Promise((resolve) => setTimeout(resolve, 350))
-
-  if (query.simulateError === '429') {
-    throw createError({ statusCode: 429, statusMessage: 'Too Many Requests' })
-  }
-  if (query.simulateError === '500') {
-    throw createError({ statusCode: 500, statusMessage: 'Internal Server Error' })
+  if (!Number.isInteger(id) || id <= 0) {
+    throw createError({ statusCode: 400, statusMessage: 'Некорректный ID заявки' })
   }
 
-  const found = dbRequests.find((r) => r.id === id)
-  if (!found) {
+  const rows = await db.select().from(requests).where(eq(requests.id, id)).limit(1)
+  const req = rows.at(0)
+
+  if (!req) {
     throw createError({ statusCode: 404, statusMessage: 'Заявка не найдена' })
   }
 
-  return found
+  if (user.role === 'Client') {
+    const isOwn =
+      (user.customerId && req.customerId === user.customerId) || req.authorId === user.id
+    if (!isOwn) {
+      throw createError({
+        statusCode: 403,
+        statusMessage: 'У вас нет доступа к этой заявке.'
+      })
+    }
+  }
+
+  const reqComments = await db
+    .select({
+      id: comments.id,
+      text: comments.text,
+      createdAt: comments.createdAt,
+      authorName: users.name,
+      authorRole: users.role
+    })
+    .from(comments)
+    .leftJoin(users, eq(comments.authorId, users.id))
+    .where(eq(comments.requestId, id))
+    .orderBy(asc(comments.id))
+
+  const reqTimeline = await db
+    .select()
+    .from(timeline)
+    .where(eq(timeline.requestId, id))
+    .orderBy(asc(timeline.id))
+
+  return {
+    ...req,
+    comments: reqComments.map((c) => ({
+      id: String(c.id),
+      author: c.authorName || 'Пользователь',
+      role: c.authorRole || 'Client',
+      createdAt: new Date(c.createdAt).toLocaleTimeString('ru-RU', {
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
+      text: c.text
+    })),
+    timeline: reqTimeline.map((t) => ({
+      id: String(t.id),
+      time: new Date(t.createdAt).toLocaleTimeString('ru-RU', {
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
+      text: t.text
+    }))
+  }
 })
