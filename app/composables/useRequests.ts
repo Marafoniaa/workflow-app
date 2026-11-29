@@ -9,7 +9,33 @@ import type {
 } from '~/utils/types/api'
 import type { RequestStatus, RequestPriority } from '#shared/types/workflow'
 
+export function mapApiErrorMessage(err: unknown, fallback = 'Произошла ошибка сервера'): string {
+  const e = err as { statusCode?: number; status?: number; data?: { statusMessage?: string } }
+  const code = e?.statusCode ?? e?.status
+
+  if (code === 401) {
+    return 'Сессия истекла (HTTP 401). Выполните повторный вход.'
+  }
+  if (code === 409) {
+    return e?.data?.statusMessage || 'Конфликт данных (HTTP 409). Обновите страницу и повторите.'
+  }
+  if (code === 500) {
+    return 'Внутренняя ошибка сервера (HTTP 500). Повторите попытку позже.'
+  }
+  return e?.data?.statusMessage || fallback
+}
+
 export const useRequests = () => {
+  const { user } = useAuth()
+
+  const handleGlobalError = async (err: unknown) => {
+    const e = err as { statusCode?: number; status?: number }
+    if ((e?.statusCode ?? e?.status) === 401) {
+      user.value = null
+      await navigateTo('/login?expired=1')
+    }
+  }
+
   const { data: users } = useFetch<ApiUser[]>('/api/users', {
     key: 'api-users',
     default: () => []
@@ -54,17 +80,44 @@ export const useRequests = () => {
     }
   }
 
+  // Защита от race condition при быстром поиске через AbortController (требование 3)
   const fetchRequestsList = (queryParams: ComputedRef<RequestsQueryParams>) => {
-    return useFetch<RequestsListResponse>('/api/requests', {
-      query: queryParams,
-      watch: [queryParams]
-    })
+    let activeController: AbortController | null = null
+
+    return useAsyncData<RequestsListResponse>(
+      () => `requests-list-${JSON.stringify(queryParams.value)}`,
+      async () => {
+        if (activeController) {
+          activeController.abort()
+        }
+        activeController = new AbortController()
+        try {
+          return await $fetch<RequestsListResponse>('/api/requests', {
+            query: queryParams.value,
+            signal: activeController.signal
+          })
+        } catch (err) {
+          await handleGlobalError(err)
+          throw err
+        }
+      },
+      { watch: [queryParams] }
+    )
   }
 
   const fetchRequestById = (id: ComputedRef<string>) => {
-    return useFetch<ApiRequestDTO>(() => `/api/requests/${id.value}`, {
-      watch: [id]
-    })
+    return useAsyncData<ApiRequestDTO>(
+      () => `request-detail-${id.value}`,
+      async () => {
+        try {
+          return await $fetch<ApiRequestDTO>(`/api/requests/${id.value}`)
+        } catch (err) {
+          await handleGlobalError(err)
+          throw err
+        }
+      },
+      { watch: [id] }
+    )
   }
 
   const createRequest = async (payload: {
@@ -74,10 +127,15 @@ export const useRequests = () => {
     categoryId?: number
     priority: RequestPriority
   }) => {
-    return await $fetch<ApiRequestDTO>('/api/requests', {
-      method: 'POST',
-      body: payload
-    })
+    try {
+      return await $fetch<ApiRequestDTO>('/api/requests', {
+        method: 'POST',
+        body: payload
+      })
+    } catch (err) {
+      await handleGlobalError(err)
+      throw err
+    }
   }
 
   const patchRequest = async (
@@ -89,17 +147,27 @@ export const useRequests = () => {
       statusReason?: string
     }
   ) => {
-    return await $fetch(`/api/requests/${id}`, {
-      method: 'PATCH',
-      body: payload
-    })
+    try {
+      return await $fetch(`/api/requests/${id}`, {
+        method: 'PATCH',
+        body: payload
+      })
+    } catch (err) {
+      await handleGlobalError(err)
+      throw err
+    }
   }
 
   const addComment = async (requestId: number, text: string) => {
-    return await $fetch('/api/comments', {
-      method: 'POST',
-      body: { requestId, text }
-    })
+    try {
+      return await $fetch('/api/comments', {
+        method: 'POST',
+        body: { requestId, text }
+      })
+    } catch (err) {
+      await handleGlobalError(err)
+      throw err
+    }
   }
 
   return {

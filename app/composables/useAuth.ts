@@ -2,7 +2,7 @@ import type { SessionUser } from '#shared/types/workflow'
 
 export const useAuth = () => {
   const user = useState<SessionUser | null>('auth-user', () => null)
-  const sessionExpired = useState<boolean>('auth-expired', () => false)
+  const initialized = useState<boolean>('auth-initialized', () => false)
 
   const fetchMe = async () => {
     try {
@@ -12,6 +12,8 @@ export const useAuth = () => {
     } catch {
       user.value = null
       return null
+    } finally {
+      initialized.value = true
     }
   }
 
@@ -20,8 +22,9 @@ export const useAuth = () => {
       method: 'POST',
       body: { email, password }
     })
+    clearNuxtData()
     user.value = loggedIn
-    sessionExpired.value = false
+    initialized.value = true
     return loggedIn
   }
 
@@ -35,20 +38,23 @@ export const useAuth = () => {
       method: 'POST',
       body: payload
     })
+    clearNuxtData()
     user.value = created
-    sessionExpired.value = false
+    initialized.value = true
     return created
   }
 
   const logout = async () => {
     await $fetch('/api/auth/logout', { method: 'POST' })
     user.value = null
-    await navigateTo('/login')
+    initialized.value = false
+    clearNuxtData()
+    await navigateTo('/login', { replace: true })
   }
 
   return {
     user,
-    sessionExpired,
+    initialized,
     fetchMe,
     login,
     register,

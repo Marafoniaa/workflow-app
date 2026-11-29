@@ -13,8 +13,17 @@ const emit = defineEmits<{
 }>()
 
 const newText = ref('')
+const localLock = ref(false)
 
-// Очищаем поле только после подтверждённого успеха
+watch(
+  () => props.isSubmitting,
+  (submitting) => {
+    if (!submitting) {
+      localLock.value = false
+    }
+  }
+)
+
 watch(
   () => props.submitSuccess,
   (ok) => {
@@ -23,8 +32,10 @@ watch(
 )
 
 function sendComment() {
-  if (!newText.value.trim() || props.isSubmitting) return
-  emit('submit', newText.value)
+  const trimmed = newText.value.trim()
+  if (!trimmed || props.isSubmitting || localLock.value) return
+  localLock.value = true
+  emit('submit', trimmed)
 }
 </script>
 
@@ -49,12 +60,10 @@ function sendComment() {
       </div>
     </div>
 
-    <!-- Состояние успеха отправки (макет 3.08) -->
     <div v-if="submitSuccess" class="status-banner success-banner">
       Комментарий отправлен
     </div>
 
-    <!-- Состояние ошибки отправки (макет 3.09) -->
     <div v-if="submitError" class="status-banner error-banner">
       <div>
         <strong>Не удалось отправить комментарий</strong>
@@ -77,11 +86,11 @@ function sendComment() {
         class="textarea"
         :disabled="isSubmitting"
         placeholder="Напишите ответ клиенту или уточнение..."
-      />
+      ></textarea>
       <button
         type="submit"
         class="btn btn-primary"
-        :disabled="!newText.trim() || isSubmitting"
+        :disabled="!newText.trim() || isSubmitting || localLock"
       >
         {{ isSubmitting ? 'Отправляем...' : 'Отправить комментарий' }}
       </button>

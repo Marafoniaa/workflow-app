@@ -12,37 +12,43 @@ const { customers, categories, createRequest } = useRequests()
 const title = ref('')
 const customerId = ref<number>(customers.value.at(0)?.id ?? 1)
 const categoryId = ref<number>(categories.value.at(0)?.id ?? 1)
-const priority = ref<RequestPriority>('Обычный')
+const priority = ref<RequestPriority>('Высокий')
 const description = ref('')
-const errorMsg = ref('')
+
+const titleError = ref('')
+const descError = ref('')
+const serverError = ref('')
 const isSubmitting = ref(false)
 
 function handleKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') emit('close')
+  if (e.key === 'Escape' && !isSubmitting.value) emit('close')
 }
 
 onMounted(() => window.addEventListener('keydown', handleKeydown))
 onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
 async function submitForm() {
-  if (!title.value.trim()) {
-    errorMsg.value = 'Укажите тему заявки.'
-    return
-  }
+  if (isSubmitting.value) return
+
+  titleError.value = title.value.trim() ? '' : 'Укажите название заявки'
+  descError.value = description.value.trim() ? '' : 'Опишите проблему'
+  serverError.value = ''
+
+  if (titleError.value || descError.value) return
+
   isSubmitting.value = true
-  errorMsg.value = ''
   try {
     await createRequest({
       title: title.value.trim(),
       customerId: user.value?.role === 'Client' ? undefined : customerId.value,
       categoryId: categoryId.value,
       priority: priority.value,
-      description: description.value.trim() || 'Описание не указано.'
+      description: description.value.trim()
     })
     emit('created')
     emit('close')
-  } catch (err: any) {
-    errorMsg.value = err?.data?.statusMessage || 'Ошибка при создании заявки.'
+  } catch {
+    serverError.value = 'Не удалось сохранить изменения. Данные не потеряны. Повторите попытку.'
   } finally {
     isSubmitting.value = false
   }
@@ -50,64 +56,73 @@ async function submitForm() {
 </script>
 
 <template>
-  <div class="modal-backdrop" role="dialog" aria-modal="true" @click.self="emit('close')">
+  <div class="modal-backdrop" role="dialog" aria-modal="true" @click.self="!isSubmitting && emit('close')">
     <div class="modal-box card">
       <div class="modal-head">
-        <h2>Новая заявка</h2>
-        <button type="button" class="close-btn" aria-label="Закрыть" @click="emit('close')">
+        <div>
+          <h2>Новая заявка</h2>
+          <p class="modal-sub">Опишите проблему — оператор назначит исполнителя.</p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Закрыть" :disabled="isSubmitting" @click="emit('close')">
           ✕
         </button>
       </div>
 
       <form class="modal-form" @submit.prevent="submitForm">
-        <div v-if="errorMsg" class="err-msg">{{ errorMsg }}</div>
-
         <div class="field">
-          <label class="field-label" for="m-title">Тема обращения *</label>
+          <label class="field-label" for="m-title">Название</label>
           <input
             id="m-title"
             v-model="title"
             type="text"
             class="input"
-            placeholder="Например: Не открывается отчёт"
+            :class="{ 'input-err': titleError }"
+            :disabled="isSubmitting"
+            placeholder="Не работает доступ к CRM"
           />
+          <span v-if="titleError" class="field-err">{{ titleError }}</span>
         </div>
 
-        <div class="modal-row">
-          <div v-if="user?.role !== 'Client'" class="field">
-            <label class="field-label" for="m-client">Клиент</label>
-            <select id="m-client" v-model.number="customerId" class="select">
-              <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label class="field-label" for="m-prio">Приоритет</label>
-            <select id="m-prio" v-model="priority" class="select">
-              <option>Критический</option>
-              <option>Высокий</option>
-              <option>Обычный</option>
-              <option>Низкий</option>
-            </select>
-          </div>
+        <div v-if="user?.role !== 'Client'" class="field">
+          <label class="field-label" for="m-client">Клиент</label>
+          <select id="m-client" v-model.number="customerId" class="select" :disabled="isSubmitting">
+            <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
         </div>
 
         <div class="field">
           <label class="field-label" for="m-cat">Категория</label>
-          <select id="m-cat" v-model.number="categoryId" class="select">
+          <select id="m-cat" v-model.number="categoryId" class="select" :disabled="isSubmitting">
             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
           </select>
         </div>
 
         <div class="field">
-          <label class="field-label" for="m-desc">Описание *</label>
+          <label class="field-label" for="m-desc">Описание</label>
           <textarea
             id="m-desc"
             v-model="description"
             rows="3"
             class="textarea"
+            :class="{ 'input-err': descError }"
+            :disabled="isSubmitting"
             placeholder="Подробно опишите проблему..."
-          />
+          ></textarea>
+          <span v-if="descError" class="field-err">{{ descError }}</span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="m-prio">Приоритет</label>
+          <select id="m-prio" v-model="priority" class="select" :disabled="isSubmitting">
+            <option>Критический</option>
+            <option>Высокий</option>
+            <option>Обычный</option>
+            <option>Низкий</option>
+          </select>
+        </div>
+
+        <div v-if="serverError" class="server-err-box">
+          {{ serverError }}
         </div>
 
         <div class="modal-actions">
@@ -115,7 +130,7 @@ async function submitForm() {
             Отмена
           </button>
           <button type="submit" class="btn btn-primary" :disabled="isSubmitting">
-            {{ isSubmitting ? 'Сохранение...' : 'Создать заявку' }}
+            {{ isSubmitting ? 'Создаём...' : serverError ? 'Повторить' : 'Создать заявку' }}
           </button>
         </div>
       </form>
@@ -144,12 +159,18 @@ async function submitForm() {
 .modal-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   margin-bottom: 18px;
 }
 
 .modal-head h2 {
   font-size: 20px;
+}
+
+.modal-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
 }
 
 .close-btn {
@@ -171,17 +192,20 @@ async function submitForm() {
   gap: 14px;
 }
 
-.modal-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.input-err {
+  border-color: var(--danger);
 }
 
-.err-msg {
+.field-err {
+  font-size: 12px;
+  color: #FF8FA3;
+}
+
+.server-err-box {
   background: rgba(255, 92, 124, 0.15);
   border: 1px solid var(--danger);
   color: #FF8FA3;
-  padding: 8px 12px;
+  padding: 12px 14px;
   border-radius: 8px;
   font-size: 13px;
 }
@@ -191,11 +215,5 @@ async function submitForm() {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 6px;
-}
-
-@media (max-width: 500px) {
-  .modal-row {
-    grid-template-columns: 1fr;
-  }
 }
 </style>
