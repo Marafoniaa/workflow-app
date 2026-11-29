@@ -1,16 +1,40 @@
 import { createHash } from 'node:crypto'
-import { count } from 'drizzle-orm'
 import { db } from './index'
-import { users, customers, categories, requests, comments, timeline } from './schema'
+import { count, eq } from 'drizzle-orm'
+import {
+  users,
+  customers,
+  categories,
+  requests,
+  comments,
+  timeline,
+  slaPolicies,
+  attachments,
+  notifications
+} from './schema'
 
 export function hashPassword(password: string): string {
+
   return createHash('sha256').update(password).digest('hex')
 }
 
 export async function ensureSeeded() {
+  await db.update(users).set({ role: 'Admin', isActive: true }).where(eq(users.email, 'admin@workflow.ru'))
+
+  const slaCountRows = await db.select({ value: count() }).from(slaPolicies)
+  if ((slaCountRows.at(0)?.value ?? 0) === 0) {
+    await db.insert(slaPolicies).values([
+      { priority: 'Критический', responseTime: '15 минут', resolutionTime: '1 час' },
+      { priority: 'Высокий', responseTime: '1 час', resolutionTime: '4 часа' },
+      { priority: 'Обычный', responseTime: '4 часа', resolutionTime: '24 часа' },
+      { priority: 'Низкий', responseTime: '8 часов', resolutionTime: '72 часа' }
+    ])
+  }
+
   const countRows = await db.select({ value: count() }).from(users)
   const userCount = countRows.at(0)?.value ?? 0
   if (userCount > 0) return
+
 
   const insertedCustomers = await db
     .insert(customers)
@@ -91,13 +115,14 @@ export async function ensureSeeded() {
         number: '#1042',
         title: 'Не работает доступ к CRM',
         description: 'После обновления не удаётся войти в CRM. Появляется сообщение «Доступ запрещён».',
-        status: 'Новая',
+        status: 'В работе',
         priority: 'Высокий',
         customerId: c1.id,
         categoryId: cat1.id,
         authorId: clientUser.id,
-        assigneeId: null,
-        dueDate: 'Сегодня, 18:00'
+        assigneeId: operatorUser.id,
+        isSlaOverdue: true,
+        dueDate: 'Сегодня, 13:14'
       },
       {
         number: '#1041',
@@ -115,12 +140,12 @@ export async function ensureSeeded() {
         number: '#1040',
         title: 'Подключить нового сотрудника',
         description: 'Требуется создать учётную запись и выдать доступ к почте.',
-        status: 'В работе',
+        status: 'Новая',
         priority: 'Обычный',
         customerId: c1.id,
         categoryId: cat1.id,
         authorId: clientUser.id,
-        assigneeId: operatorUser.id,
+        assigneeId: null,
         dueDate: 'Завтра, 12:00'
       },
       {
@@ -149,5 +174,27 @@ export async function ensureSeeded() {
 
   await db.insert(timeline).values([
     { requestId: req1042.id, text: 'Мария Смирнова создала заявку' }
+  ])
+
+  await db.insert(attachments).values({
+    requestId: req1042.id,
+    fileName: 'error-login.png',
+    mimeType: 'image/png',
+    sizeBytes: 245 * 1024
+  })
+
+  await db.insert(notifications).values([
+    {
+      userId: operatorUser.id,
+      requestId: req1042.id,
+      title: 'Срок решения скоро истечёт',
+      description: '#1042 · Не работает доступ к CRM · осталось 30 минут до SLA'
+    },
+    {
+      userId: operatorUser.id,
+      requestId: req1042.id,
+      title: 'Назначена заявка #1042',
+      description: 'Брунгильда Б. назначена исполнителем по обращению «Не работает доступ к CRM»'
+    }
   ])
 }

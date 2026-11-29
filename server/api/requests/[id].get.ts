@@ -1,6 +1,6 @@
 import { eq, asc } from 'drizzle-orm'
 import { db } from '../../db'
-import { requests, comments, timeline, users } from '../../db/schema'
+import { requests, comments, timeline, users, attachments } from '../../db/schema'
 import { requireAuth } from '../../utils/session'
 
 export default defineEventHandler(async (event) => {
@@ -48,8 +48,15 @@ export default defineEventHandler(async (event) => {
     .where(eq(timeline.requestId, id))
     .orderBy(asc(timeline.id))
 
+  const reqAttachments = await db
+    .select()
+    .from(attachments)
+    .where(eq(attachments.requestId, id))
+    .orderBy(asc(attachments.id))
+
   return {
     ...req,
+    attachments: reqAttachments,
     comments: reqComments.map((c) => ({
       id: String(c.id),
       author: c.authorName || 'Пользователь',

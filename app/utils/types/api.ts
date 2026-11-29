@@ -1,6 +1,15 @@
 import type { RequestStatus, RequestPriority, UserRole } from '#shared/types/workflow'
 import type { RequestComment, RequestTimelineEvent } from '../types'
 
+export interface ApiAttachment {
+  id: number
+  requestId: number
+  fileName: string
+  mimeType: string
+  sizeBytes: number
+  createdAt: string
+}
+
 export interface ApiRequestDTO {
   id: number
   number: string
@@ -13,8 +22,10 @@ export interface ApiRequestDTO {
   status: RequestStatus
   priority: RequestPriority
   statusReason?: string | null
+  isSlaOverdue?: boolean
   createdAt: string
   dueDate: string
+  attachments?: ApiAttachment[]
   comments?: RequestComment[]
   timeline?: RequestTimelineEvent[]
 }
@@ -50,8 +61,10 @@ export interface NormalizedRequest {
   status: RequestStatus
   priority: RequestPriority
   statusReason: string | null
+  isSlaOverdue: boolean
   createdAt: string
   dueDate: string
+  attachments: ApiAttachment[]
   comments: RequestComment[]
   timeline: RequestTimelineEvent[]
 }

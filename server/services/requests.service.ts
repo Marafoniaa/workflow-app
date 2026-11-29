@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { db } from '../db'
-import { requests, users, timeline } from '../db/schema'
+import { requests, users, timeline, notifications } from '../db/schema'
 import {
   canTransitionStatus,
   STATUSES_REQUIRING_REASON
@@ -126,6 +126,24 @@ export async function updateRequestById(
 
   for (const text of eventsToLog) {
     await db.insert(timeline).values({ requestId: id, text })
+  }
+
+  if (input.assigneeId) {
+    await db.insert(notifications).values({
+      userId: input.assigneeId,
+      requestId: id,
+      title: `Назначена заявка ${current.number}`,
+      description: `${actor.name} назначил(а) вас исполнителем по заявке «${current.title}»`
+    })
+  }
+
+  if (input.status === 'Эскалирована') {
+    await db.insert(notifications).values({
+      userId: actor.id,
+      requestId: id,
+      title: 'Заявка эскалирована',
+      description: `${current.number} · ${input.statusReason || current.title}`
+    })
   }
 
   return { ok: true }

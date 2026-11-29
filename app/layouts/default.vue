@@ -1,6 +1,18 @@
 <script setup lang="ts">
 const mobileMenuOpen = ref(false)
 const { user, logout } = useAuth()
+
+const { data: notificationsList } = await useFetch<Array<{ id: number; isRead: boolean }>>(
+  '/api/notifications',
+  {
+    key: 'header-notifications',
+    default: () => []
+  }
+)
+
+const unreadCount = computed(
+  () => notificationsList.value.filter((n) => !n.isRead).length
+)
 </script>
 
 <template>
@@ -16,21 +28,31 @@ const { user, logout } = useAuth()
           <nav class="nav-desktop">
             <NuxtLink to="/dashboard" class="nav-link">Дашборд</NuxtLink>
             <NuxtLink to="/requests" class="nav-link">Заявки</NuxtLink>
-            <NuxtLink v-if="user?.role === 'Admin'" to="/admin" class="nav-link">
-              Пользователи
-            </NuxtLink>
+            <template v-if="user?.role === 'Admin'">
+              <NuxtLink to="/admin" class="nav-link">Пользователи</NuxtLink>
+              <NuxtLink to="/admin/sla" class="nav-link">Настройки SLA</NuxtLink>
+              <NuxtLink to="/admin/analytics" class="nav-link">Аналитика</NuxtLink>
+            </template>
             <NuxtLink to="/profile" class="nav-link">Профиль</NuxtLink>
           </nav>
         </div>
 
         <div class="header-right">
           <NuxtLink to="/requests?create=1" class="btn btn-primary btn-sm">+ Новая заявка</NuxtLink>
+
+          <NuxtLink to="/notifications" class="bell-link" aria-label="Уведомления">
+            🔔
+            <span v-if="unreadCount > 0" class="bell-badge">{{ unreadCount }}</span>
+          </NuxtLink>
+
           <NuxtLink v-if="user" to="/profile" class="user-badge">
             {{ user.name }} · {{ user.role }}
           </NuxtLink>
+
           <button type="button" class="btn btn-secondary btn-sm" @click="logout">
             Выйти
           </button>
+
           <button
             type="button"
             class="burger-btn"
@@ -45,9 +67,14 @@ const { user, logout } = useAuth()
       <nav v-if="mobileMenuOpen" class="nav-mobile" @click="mobileMenuOpen = false">
         <NuxtLink to="/dashboard" class="nav-mobile-link">Дашборд</NuxtLink>
         <NuxtLink to="/requests" class="nav-mobile-link">Заявки</NuxtLink>
-        <NuxtLink v-if="user?.role === 'Admin'" to="/admin" class="nav-mobile-link">
-          Пользователи
+        <NuxtLink to="/notifications" class="nav-mobile-link">
+          Уведомления ({{ unreadCount }})
         </NuxtLink>
+        <template v-if="user?.role === 'Admin'">
+          <NuxtLink to="/admin" class="nav-mobile-link">Пользователи</NuxtLink>
+          <NuxtLink to="/admin/sla" class="nav-mobile-link">Настройки SLA</NuxtLink>
+          <NuxtLink to="/admin/analytics" class="nav-mobile-link">Аналитика</NuxtLink>
+        </template>
         <NuxtLink to="/profile" class="nav-mobile-link">Профиль</NuxtLink>
       </nav>
     </header>
@@ -78,13 +105,13 @@ const { user, logout } = useAuth()
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .header-left, .header-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .logo {
@@ -109,26 +136,52 @@ const { user, logout } = useAuth()
 .nav-desktop {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
 }
 
 .nav-link {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
-  padding: 6px 10px;
+  padding: 6px 9px;
   border-radius: 6px;
   transition: color 0.2s, background 0.2s;
+  white-space: nowrap;
 }
 
-.nav-link:hover, .router-link-active {
+.nav-link:hover, .router-link-exact-active {
   color: #fff;
   background-color: rgba(123, 92, 255, 0.15);
 }
 
+.bell-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  font-size: 15px;
+}
+
+.bell-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 10px;
+}
+
 .user-badge {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-secondary);
-  padding: 6px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--border-color);
   border-radius: 20px;
   white-space: nowrap;
@@ -167,7 +220,7 @@ const { user, logout } = useAuth()
   width: 100%;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 1024px) {
   .nav-desktop, .user-badge {
     display: none;
   }

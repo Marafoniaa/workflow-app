@@ -20,6 +20,7 @@ export function mapRequestDtoToModel(
     status: dto.status,
     priority: dto.priority,
     statusReason: dto.statusReason ?? null,
+    isSlaOverdue: Boolean(dto.isSlaOverdue),
     createdAt: new Date(dto.createdAt).toLocaleString('ru-RU', {
       day: 'numeric',
       month: 'long',
@@ -27,6 +28,7 @@ export function mapRequestDtoToModel(
       minute: '2-digit'
     }),
     dueDate: dto.dueDate,
+    attachments: dto.attachments ?? [],
     comments: dto.comments ?? [],
     timeline: dto.timeline ?? []
   }

@@ -1,3 +1,5 @@
+import type { SessionUser } from '#shared/types/workflow'
+
 export default defineNuxtRouteMiddleware(async (to) => {
   const isPublic =
     to.path === '/' ||
@@ -9,17 +11,24 @@ export default defineNuxtRouteMiddleware(async (to) => {
     to.path === '/articles' ||
     to.path.startsWith('/articles/')
 
-  const { user, initialized, fetchMe } = useAuth()
+  if (isPublic) return
 
-  if (!initialized.value || !isPublic) {
-    await fetchMe()
+  const { user } = useAuth()
+  const requestFetch = useRequestFetch()
+
+  if (!user.value) {
+    try {
+      user.value = await requestFetch<SessionUser | null>('/api/auth/me')
+    } catch {
+      user.value = null
+    }
   }
 
-  if (!isPublic && !user.value) {
+  if (!user.value) {
     return navigateTo('/login?expired=1', { replace: true })
   }
 
-  if (to.path.startsWith('/admin') && user.value?.role !== 'Admin') {
+  if (to.path.startsWith('/admin') && user.value.role !== 'Admin') {
     return navigateTo('/403', { replace: true })
   }
 })
