@@ -1,67 +1,54 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'public' })
+
+useSeoMeta({
+  title: 'WorkFlow — система управления заявками и обращениями',
+  description: 'Принимайте обращения, распределяйте задачи между исполнителями и контролируйте статусы и сроки SLA в одном рабочем окне.',
+  ogTitle: 'WorkFlow — система управления заявками и обращениями',
+  ogDescription: 'Принимайте обращения, распределяйте задачи между исполнителями и контролируйте статусы в одном окне.',
+  ogType: 'website',
+  ogUrl: 'http://localhost:3000/'
+})
+
+useHead({
+  link: [{ rel: 'canonical', href: 'http://localhost:3000/' }]
+})
+
+const features = [
+  {
+    title: 'Единая очередь обращений',
+    text: 'Все заявки клиентов собраны в одном месте с быстрым поиском по номеру и теме.'
+  },
+  {
+    title: 'Прозрачные статусы',
+    text: 'Каждый этап работы фиксируется: от регистрации новой заявки до подтверждения решения.'
+  },
+  {
+    title: 'Контроль сроков SLA',
+    text: 'Понятные приоритеты и дедлайны помогают команде вовремя реагировать на критические задачи.'
+  }
+]
 </script>
 
 <template>
   <div class="landing container">
     <section class="hero">
-      <div class="hero-content">
-        <span class="hero-tag">Сервис управления заявками</span>
-        <h1 class="hero-title">Единое рабочее пространство для поддержки клиентов</h1>
-        <p class="hero-subtitle">
-          Принимайте обращения, назначайте исполнителей, отслеживайте статусы и историю изменений в одном интерфейсе.
-        </p>
-        <div class="hero-actions">
-          <NuxtLink to="/login" class="btn btn-primary">Начать работу</NuxtLink>
-          <NuxtLink to="/dashboard" class="btn btn-secondary">Открыть демо-кабинет</NuxtLink>
-        </div>
-      </div>
-
-      <div class="hero-preview card">
-        <div class="preview-header">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
-          <span class="preview-title">WorkFlow · Очередь заявок</span>
-        </div>
-        <div class="preview-list">
-          <div class="preview-item">
-            <div>
-              <div class="preview-num">#1042 · АО «Вектор»</div>
-              <div class="preview-name">Не работает доступ к CRM</div>
-            </div>
-            <StatusBadge status="Новая" />
-          </div>
-          <div class="preview-item">
-            <div>
-              <div class="preview-num">#1038 · ООО «Сфера»</div>
-              <div class="preview-name">Настроить резервное копирование</div>
-            </div>
-            <StatusBadge status="В работе" />
-          </div>
-          <div class="preview-item">
-            <div>
-              <div class="preview-num">#1037 · ООО «Пульс»</div>
-              <div class="preview-name">Сбой печати документов</div>
-            </div>
-            <StatusBadge status="Решена" />
-          </div>
-        </div>
+      <span class="hero-badge">Сервисная платформа для команд поддержки</span>
+      <h1 class="hero-title">Управляйте заявками без потерь и хаоса</h1>
+      <p class="hero-desc">
+        Принимайте обращения, распределяйте задачи между исполнителями и контролируйте статусы в одном рабочем окне.
+      </p>
+      <div class="hero-actions">
+        <NuxtLink to="/login" class="btn btn-primary">Начать работу</NuxtLink>
+        <NuxtLink to="/help" class="btn btn-secondary">Центр помощи</NuxtLink>
+        <NuxtLink to="/faq" class="btn btn-secondary">Частые вопросы</NuxtLink>
       </div>
     </section>
 
-    <section class="features">
-      <div class="card feature-card">
-        <h3>Прозрачные статусы</h3>
-        <p>Контролируйте каждый этап заявки от создания до закрытия без потери контекста.</p>
-      </div>
-      <div class="card feature-card">
-        <h3>История и комментарии</h3>
-        <p>Вся переписка с клиентом и лог действий сотрудников хранятся в одной карточке.</p>
-      </div>
-      <div class="card feature-card">
-        <h3>Быстрая фильтрация</h3>
-        <p>Мгновенный поиск нужных обращений по статусу, приоритету и ответственному.</p>
+    <section class="features-grid">
+      <div v-for="item in features" :key="item.title" class="card feature-card">
+        <h3 class="feature-title">{{ item.title }}</h3>
+        <p class="feature-text">{{ item.text }}</p>
       </div>
     </section>
   </div>
@@ -69,123 +56,69 @@ definePageMeta({ layout: 'public' })
 
 <style scoped>
 .landing {
-  padding-top: 56px;
-  padding-bottom: 64px;
-  display: flex;
-  flex-direction: column;
-  gap: 56px;
+  padding-top: 64px;
+  padding-bottom: 80px;
 }
 
 .hero {
-  display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
-  gap: 40px;
+  max-width: 680px;
+  margin: 0 auto 64px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 20px;
 }
 
-.hero-tag {
-  display: inline-block;
-  font-size: 12px;
-  color: #B49EFF;
-  background: rgba(123, 92, 255, 0.18);
-  padding: 6px 12px;
+.hero-badge {
+  background-color: rgba(123, 92, 255, 0.18);
+  border: 1px solid rgba(123, 92, 255, 0.4);
+  color: #C7B9FF;
+  padding: 6px 14px;
   border-radius: 20px;
-  margin-bottom: 16px;
+  font-size: 13px;
 }
 
 .hero-title {
-  font-size: 40px;
-  line-height: 1.2;
-  margin-bottom: 16px;
+  font-size: 42px;
+  line-height: 1.15;
+  font-weight: 700;
 }
 
-.hero-subtitle {
+.hero-desc {
+  font-size: 17px;
   color: var(--text-secondary);
-  font-size: 16px;
-  margin-bottom: 28px;
 }
 
 .hero-actions {
   display: flex;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 12px;
+  justify-content: center;
+  margin-top: 8px;
 }
 
-.preview-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border-color);
-  margin-bottom: 16px;
-}
-
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.dot.red { background: #F87171; }
-.dot.yellow { background: #FBBF24; }
-.dot.green { background: #4ADE80; }
-
-.preview-title {
-  margin-left: 8px;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.preview-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.preview-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  background: var(--bg-input);
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-}
-
-.preview-num {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.preview-name {
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.features {
+.features-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 20px;
 }
 
-.feature-card h3 {
-  font-size: 17px;
-  margin-bottom: 8px;
+.feature-title {
+  font-size: 18px;
+  margin-bottom: 10px;
 }
 
-.feature-card p {
+.feature-text {
   font-size: 14px;
   color: var(--text-secondary);
 }
 
 @media (max-width: 768px) {
-  .hero {
-    grid-template-columns: 1fr;
-  }
   .hero-title {
-    font-size: 28px;
+    font-size: 30px;
   }
-  .features {
+  .features-grid {
     grid-template-columns: 1fr;
   }
 }

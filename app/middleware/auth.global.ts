@@ -1,13 +1,21 @@
 export default defineNuxtRouteMiddleware(async (to) => {
-  const publicRoutes = ['/', '/login', '/register', '/403']
+  const isPublic =
+    to.path === '/' ||
+    to.path === '/login' ||
+    to.path === '/register' ||
+    to.path === '/403' ||
+    to.path === '/faq' ||
+    to.path === '/help' ||
+    to.path === '/articles' ||
+    to.path.startsWith('/articles/')
+
   const { user, initialized, fetchMe } = useAuth()
 
-  // Всегда проверяем актуальную сессию при первом заходе / refresh или на защищённых роутах
-  if (!initialized.value || !publicRoutes.includes(to.path)) {
+  if (!initialized.value || !isPublic) {
     await fetchMe()
   }
 
-  if (!publicRoutes.includes(to.path) && !user.value) {
+  if (!isPublic && !user.value) {
     return navigateTo('/login?expired=1', { replace: true })
   }
 
